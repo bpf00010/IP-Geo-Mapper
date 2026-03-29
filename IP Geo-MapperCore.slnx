@@ -1,5 +1,5 @@
 <Solution>
-  <Project Path="../IP Geo-MapperConsoleTest/IP Geo-MapperConsoleTest.csproj" />
-  <Project Path="../IP Geo-MapperWeb/IP Geo-MapperWeb.csproj" />
+  <Project Path="IP Geo-MapperConsoleTest/IP Geo-MapperConsoleTest.csproj" />
+  <Project Path="IP Geo-MapperWeb/IP Geo-MapperWeb.csproj" />
   <Project Path="IP Geo-MapperCore.csproj" />
 </Solution>
