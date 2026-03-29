@@ -15,4 +15,8 @@
     <PackageReference Include="SharpPcap" Version="6.3.1" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\IP Geo-MapperCore.csproj" />
+  </ItemGroup>
+
 </Project>

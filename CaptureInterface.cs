@@ -16,9 +16,25 @@ namespace IP_Geo_MapperCore
 
         //triggers an event everytime a packet is captured.
 
+        public event Action<CaptureInterface> Capture;
+        public bool isTheCaptureStarted { get; private set; }
+
+        private ILiveDevice? liveDeviceBeingUsed;
+
+        //private set here so methods cannot be called to change the on or off state of this boolean outside of the captureinterface class.
 
 
-        public static void ListInterfaces()
+        public void CaptureListInterfacesandBeginCapture()
+        {
+
+            if (isTheCaptureStarted) return;
+            ListInterfaces();
+            StopCapture();
+
+        }
+
+
+        public void ListInterfaces()
         {
             var ver = Pcap.SharpPcapVersion;
             Console.WriteLine("SharpPcap Version: {0}", ver);
@@ -55,23 +71,23 @@ namespace IP_Geo_MapperCore
             Console.WriteLine("Please select the intended interface:");
             i = int.Parse(Console.ReadLine());
 
+            
 
-
-            using var dev = devices[i];
+            liveDeviceBeingUsed = devices[i];
 
 
             //dev is the new variable that holds the chosen device from the index that was actually selected.
-            dev.OnPacketArrival += new PacketArrivalEventHandler(dev_OnPacketArrival);
+            this.liveDeviceBeingUsed.OnPacketArrival += dev_OnPacketArrival;
 
 
             int readTimeoutMilliseconds = 1000;
 
 
+            //Promiscuous mode SHOULD NEVER be removed for any reason, it allows a NIC to even get the packets.
+            liveDeviceBeingUsed.Open(DeviceModes.Promiscuous | DeviceModes.DataTransferUdp, read_timeout: readTimeoutMilliseconds);
 
-            dev.Open(DeviceModes.Promiscuous | DeviceModes.DataTransferUdp, read_timeout: readTimeoutMilliseconds);
-
-
-            Console.WriteLine();
+            liveDeviceBeingUsed.StartCapture();
+            isTheCaptureStarted = true;
 
             
 
@@ -81,6 +97,33 @@ namespace IP_Geo_MapperCore
         }
 
 
+        public void StopCapture()
+        {
+            if (!isTheCaptureStarted) return;
+
+            if (liveDeviceBeingUsed != null)
+            {
+                liveDeviceBeingUsed.StopCapture();
+                liveDeviceBeingUsed.Close();
+                liveDeviceBeingUsed.OnPacketArrival -= dev_OnPacketArrival;
+                liveDeviceBeingUsed = null;
+            }
+
+            isTheCaptureStarted= false;
+        }
+
+
+
+
+
+
+
+
+        private void dev_OnPacketArrival(object sender, PacketCapture e)
+        {
+            var packetAnalysis = e.GetPacket();
+            Capture?.Invoke(this);
+        }
 
 
 

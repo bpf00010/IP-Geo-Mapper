@@ -6,14 +6,8 @@ namespace IP_Geo_MapperConsoleTest
     {
         static void Main(string[] args)
         {
-
-
-            CaptureInterface.ListInterfaces();
-
-
-
-
-
+            var captureInterface = new CaptureInterface();
+            captureInterface.ListInterfaces();
         }
     }
 }

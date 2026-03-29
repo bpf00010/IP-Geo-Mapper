@@ -17,4 +17,11 @@
     <Folder Include="IP Geo-MapperData\" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Remove="IP Geo-MapperWeb/**/*.cs" />
+    <Compile Remove="IP Geo-MapperConsoleTest/**/*.cs" />
+    <Compile Remove="**/obj/**/*.cs" />
+    <Compile Remove="**/bin/**/*.cs" />
+  </ItemGroup>
+
 </Project>
