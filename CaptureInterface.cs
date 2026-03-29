@@ -16,10 +16,26 @@ namespace IP_Geo_MapperCore
 
         //triggers an event everytime a packet is captured.
 
-        public event Action<CaptureInterface> Capture;
+        public event Action<PacketCapture> Capture;
         public bool isTheCaptureStarted { get; private set; }
 
         private ILiveDevice? liveDeviceBeingUsed;
+
+        public IReadOnlyList<ILiveDevice> GetInterfaces() => CaptureDeviceList.Instance;
+
+        public void StartCapture(int deviceIndex, int readTimeoutMilliseconds = 1000)
+        {
+            if (isTheCaptureStarted) return;
+            StopCapture();
+            var devices = CaptureDeviceList.Instance;
+            if (devices.Count < 1) throw new InvalidOperationException("No capture devices found. Is Npcap installed?");
+            if (deviceIndex < 0 || deviceIndex >= devices.Count) throw new ArgumentOutOfRangeException(nameof(deviceIndex));
+            liveDeviceBeingUsed = devices[deviceIndex];
+            liveDeviceBeingUsed.OnPacketArrival += dev_OnPacketArrival;
+            liveDeviceBeingUsed.Open(DeviceModes.Promiscuous, read_timeout: readTimeoutMilliseconds);
+            liveDeviceBeingUsed.StartCapture();
+            isTheCaptureStarted = true;
+        }
 
         //private set here so methods cannot be called to change the on or off state of this boolean outside of the captureinterface class.
 
@@ -28,8 +44,8 @@ namespace IP_Geo_MapperCore
         {
 
             if (isTheCaptureStarted) return;
-            ListInterfaces();
             StopCapture();
+            ListInterfaces();
 
         }
 
@@ -73,21 +89,7 @@ namespace IP_Geo_MapperCore
 
             
 
-            liveDeviceBeingUsed = devices[i];
-
-
-            //dev is the new variable that holds the chosen device from the index that was actually selected.
-            this.liveDeviceBeingUsed.OnPacketArrival += dev_OnPacketArrival;
-
-
-            int readTimeoutMilliseconds = 1000;
-
-
-            //Promiscuous mode SHOULD NEVER be removed for any reason, it allows a NIC to even get the packets.
-            liveDeviceBeingUsed.Open(DeviceModes.Promiscuous | DeviceModes.DataTransferUdp, read_timeout: readTimeoutMilliseconds);
-
-            liveDeviceBeingUsed.StartCapture();
-            isTheCaptureStarted = true;
+            StartCapture(i);
 
             
 
@@ -122,7 +124,7 @@ namespace IP_Geo_MapperCore
         private void dev_OnPacketArrival(object sender, PacketCapture e)
         {
             var packetAnalysis = e.GetPacket();
-            Capture?.Invoke(this);
+            Capture?.Invoke(e);
         }
 
 
