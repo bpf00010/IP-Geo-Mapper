@@ -14,7 +14,12 @@ namespace IP_Geo_MapperCore
 
 
 
+        //to make the call its pretty simple.
 
+
+        // var response = await httpClient.GetAsync($"http://ip-api.com/json/{ipAddress}");
+        // var json = await response.Content.ReadAsStringAsync();
+        // var ipProfile = JsonSerializer.Deserialize<DeepIpProfile>(json);
 
 
 
