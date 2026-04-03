@@ -24,4 +24,8 @@
     <Compile Remove="**/bin/**/*.cs" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include=".github\copilot-instructions.md" />
+  </ItemGroup>
+
 </Project>

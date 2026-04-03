@@ -1,3 +1,4 @@
+using IP_Geo_MapperCore;
 using IP_Geo_MapperWeb.Components;
 
 namespace IP_Geo_MapperWeb
@@ -11,6 +12,17 @@ namespace IP_Geo_MapperWeb
             // Add services to the container.
             builder.Services.AddRazorComponents()
                 .AddInteractiveServerComponents();
+
+
+            //add api call to builder 
+            builder.Services.AddHttpClient<ExternalIpService>(client =>
+            {
+                client.BaseAddress = new Uri("http://ip-api.com/");
+                client.Timeout = TimeSpan.FromSeconds(5);
+            });
+
+
+
 
             var app = builder.Build();
 
