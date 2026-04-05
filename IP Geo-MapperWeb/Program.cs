@@ -21,6 +21,9 @@ namespace IP_Geo_MapperWeb
                 client.Timeout = TimeSpan.FromSeconds(5);
             });
 
+         builder.Services.AddSingleton<CaptureInterface>();
+         builder.Services.AddSingleton<TrafficAggregator>();
+            builder.Services.AddSingleton<Analysis>(); // add the services to the builder.
 
 
 
@@ -42,6 +45,8 @@ namespace IP_Geo_MapperWeb
             app.MapStaticAssets();
             app.MapRazorComponents<App>()
                 .AddInteractiveServerRenderMode();
+
+            _ = app.Services.GetRequiredService<Analysis>();
 
             app.Run();
         }

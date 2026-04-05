@@ -1,0 +1,190 @@
+@page "/dashboard"
+@implements IDisposable
+
+<PageTitle>Traffic Dashboard</PageTitle>
+
+<h1>Traffic Dashboard</h1>
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+    <p class="text-danger">@_error</p>
+}
+
+<div class="mb-3">
+    <label for="adapterSelect">Adapter:</label>
+    <select id="adapterSelect" @bind="_selectedAdapterIndex" class="form-select">
+        @for (int i = 0; i < _adapters.Count; i++)
+        {
+            <option value="@i">@i - @_adapters[i].Description</option>
+        }
+    </select>
+</div>
+
+<div class="mb-3">
+    <button class="btn btn-success me-2" @onclick="StartCapture">Start Capture</button>
+    <button class="btn btn-warning me-2" @onclick="StopCapture">Stop Capture</button>
+    <button class="btn btn-danger" @onclick="ResetSummary">Fresh Start</button>
+</div>
+
+<div class="mb-3">
+    <strong>Status:</strong> @(CaptureInterface.isTheCaptureStarted ? "Capturing" : "Stopped")
+</div>
+
+<div class="mb-3">
+    <div><strong>Current Mbps:</strong> @_summary.CurrentMbps.ToString("F3")</div>
+    <div><strong>Interval Packets:</strong> @_summary.IntervalPackets</div>
+    <div><strong>All-Time Packets:</strong> @_summary.AllTimePackets</div>
+    <div><strong>All-Time Bytes:</strong> @_summary.AllTimeBytes</div>
+</div>
+
+<h3>Recent Traffic</h3>
+@if (_summary.TrafficSummaries == null || _summary.TrafficSummaries.Count == 0)
+{
+    <p>No packet data yet.</p>
+}
+else
+{
+    <h5>Non-LAN Traffic (@GetNonLanRows().Count())</h5>
+    <table class="table table-sm table-striped">
+        <thead>
+            <tr>
+                <th>Time</th>
+                <th>Direction</th>
+                <th>Source</th>
+                <th>Destination</th>
+                <th>Protocol</th>
+                <th>Country</th>
+                <th>Org</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in GetNonLanRows().Take(500))
+            {
+                <tr>
+                    <td>@row.TimeStampFromPAcket.ToString("HH:mm:ss")</td>
+                    <td>@row.TrafficDirection</td>
+                    <td>@row.SourceIP:@row.SourcePort</td>
+                    <td>@row.DestIP:@row.DestinationPort</td>
+                    <td>@row.ApplicationDataType</td>
+                    <td>@row.DestinationCountry</td>
+                    <td>@row.DestinationOrganization</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <h5>LAN Traffic (@GetLanRows().Count())</h5>
+    <table class="table table-sm table-striped">
+        <thead>
+            <tr>
+                <th>Time</th>
+                <th>Direction</th>
+                <th>Source</th>
+                <th>Destination</th>
+                <th>Protocol</th>
+                <th>Country</th>
+                <th>Org</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in GetLanRows().Take(200))
+            {
+                <tr>
+                    <td>@row.TimeStampFromPAcket.ToString("HH:mm:ss")</td>
+                    <td>@row.TrafficDirection</td>
+                    <td>@row.SourceIP:@row.SourcePort</td>
+                    <td>@row.DestIP:@row.DestinationPort</td>
+                    <td>@row.ApplicationDataType</td>
+                    <td>@row.DestinationCountry</td>
+                    <td>@row.DestinationOrganization</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    [Inject] private CaptureInterface CaptureInterface { get; set; } = default!;
+    [Inject] private TrafficAggregator TrafficAggregator { get; set; } = default!;
+
+    private IReadOnlyList<SharpPcap.ILiveDevice> _adapters = Array.Empty<SharpPcap.ILiveDevice>();
+    private int _selectedAdapterIndex;
+    private TrafficSummary _summary = new();
+    private string? _error;
+
+    protected override void OnInitialized()
+    {
+        _adapters = CaptureInterface.GetInterfaces();
+        _summary = TrafficAggregator.GetLatestSummary();
+        TrafficAggregator.UpdateTrafficSummary += HandleSummaryUpdate;
+    }
+
+    private void HandleSummaryUpdate(TrafficSummary summary)
+    {
+        _summary = summary;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void StartCapture()
+    {
+        _error = null;
+
+        try
+        {
+            if (_adapters.Count == 0)
+            {
+                _error = "No adapters found. Make sure Npcap is installed.";
+                return;
+            }
+
+            CaptureInterface.StartCapture(_selectedAdapterIndex);
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private void StopCapture()
+    {
+        CaptureInterface.StopCapture();
+    }
+
+    private void ResetSummary()
+    {
+        TrafficAggregator.Reset();
+    }
+
+    private IEnumerable<ModelMapping> GetNonLanRows()
+    {
+        if (_summary.TrafficSummaries == null)
+        {
+            return Enumerable.Empty<ModelMapping>();
+        }
+
+        return _summary.TrafficSummaries.Where(x => !IsLanRow(x));
+    }
+
+    private IEnumerable<ModelMapping> GetLanRows()
+    {
+        if (_summary.TrafficSummaries == null)
+        {
+            return Enumerable.Empty<ModelMapping>();
+        }
+
+        return _summary.TrafficSummaries.Where(IsLanRow);
+    }
+
+    private static bool IsLanRow(ModelMapping row)
+    {
+        return string.Equals(row.TrafficDirection, "LAN", StringComparison.OrdinalIgnoreCase)
+               || string.Equals(row.DestinationIsoCode, "LAN", StringComparison.OrdinalIgnoreCase)
+               || string.Equals(row.DestinationCountry, "Local Area Network (LAN)", StringComparison.OrdinalIgnoreCase)
+               || string.Equals(row.DestinationOrganization, "Local Area Network (LAN)", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public void Dispose()
+    {
+        TrafficAggregator.UpdateTrafficSummary -= HandleSummaryUpdate;
+    }
+}

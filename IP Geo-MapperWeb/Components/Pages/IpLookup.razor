@@ -1,0 +1,85 @@
+@page "/ip-lookup"
+
+<PageTitle>IP Lookup</PageTitle>
+
+<h1>IP Lookup</h1>
+
+<p>Lookup a public IP or domain using the external API service.</p>
+
+<div class="row g-2 mb-3">
+    <div class="col-md-6">
+        <input class="form-control" @bind="_query" placeholder="8.8.8.8 or example.com" />
+    </div>
+    <div class="col-md-2">
+        <input class="form-control" @bind="_lang" placeholder="en" />
+    </div>
+    <div class="col-md-2">
+        <button class="btn btn-primary" @onclick="Lookup">Lookup</button>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+    <p class="text-danger">@_error</p>
+}
+
+@if (_result is not null)
+{
+    <table class="table table-sm table-bordered">
+        <tbody>
+            <tr><th>Status</th><td>@_result.Status</td></tr>
+            <tr><th>Query</th><td>@_result.Query</td></tr>
+            <tr><th>Country</th><td>@_result.Country (@_result.CountryCode)</td></tr>
+            <tr><th>Region</th><td>@_result.RegionName (@_result.Region)</td></tr>
+            <tr><th>City</th><td>@_result.City</td></tr>
+            <tr><th>Zip</th><td>@_result.Zip</td></tr>
+            <tr><th>Coordinates</th><td>@_result.Lat, @_result.Lon</td></tr>
+            <tr><th>Timezone</th><td>@_result.Timezone</td></tr>
+            <tr><th>ISP</th><td>@_result.Isp</td></tr>
+            <tr><th>Organization</th><td>@_result.Org</td></tr>
+            <tr><th>AS</th><td>@_result.As</td></tr>
+            <tr><th>Message</th><td>@_result.Message</td></tr>
+        </tbody>
+    </table>
+}
+
+@code {
+    [Inject] private ExternalIpService ExternalIpService { get; set; } = default!;
+
+    private string _query = string.Empty;
+    private string _lang = "en";
+    private DeepIpProfile? _result;
+    private string? _error;
+
+    private async Task Lookup()
+    {
+        _error = null;
+        _result = null;
+
+        if (string.IsNullOrWhiteSpace(_query))
+        {
+            _error = "Please enter an IP or domain.";
+            return;
+        }
+
+        try
+        {
+            _result = await ExternalIpService.LookupAsync(_query, _lang);
+
+            if (_result == null)
+            {
+                _error = "Lookup returned no result.";
+                return;
+            }
+
+            if (!string.Equals(_result.Status, "success", StringComparison.OrdinalIgnoreCase))
+            {
+                _error = string.IsNullOrWhiteSpace(_result.Message) ? "Lookup failed." : _result.Message;
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+}
