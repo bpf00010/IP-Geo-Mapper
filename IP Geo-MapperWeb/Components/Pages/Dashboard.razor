@@ -44,63 +44,67 @@
 }
 else
 {
-    <h5>Non-LAN Traffic (@GetNonLanRows().Count())</h5>
-    <table class="table table-sm table-striped">
-        <thead>
-            <tr>
-                <th>Time</th>
-                <th>Direction</th>
-                <th>Source</th>
-                <th>Destination</th>
-                <th>Protocol</th>
-                <th>Country</th>
-                <th>Org</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var row in GetNonLanRows().Take(500))
-            {
+    <details open>
+        <summary><strong>▼ Non-LAN Traffic (@GetNonLanRows().Count())</strong> — showing up to @NonLanRowLimit rows</summary>
+        <table class="table table-sm table-striped mt-2">
+            <thead>
                 <tr>
-                    <td>@row.TimeStampFromPAcket.ToString("HH:mm:ss")</td>
-                    <td>@row.TrafficDirection</td>
-                    <td>@row.SourceIP:@row.SourcePort</td>
-                    <td>@row.DestIP:@row.DestinationPort</td>
-                    <td>@row.ApplicationDataType</td>
-                    <td>@row.DestinationCountry</td>
-                    <td>@row.DestinationOrganization</td>
+                    <th>Time</th>
+                    <th>Direction</th>
+                    <th>Source</th>
+                    <th>Destination</th>
+                    <th>Protocol</th>
+                    <th>Country</th>
+                    <th>Org</th>
                 </tr>
-            }
-        </tbody>
-    </table>
+            </thead>
+            <tbody>
+                @foreach (var row in GetNonLanRows().Take(NonLanRowLimit))
+                {
+                    <tr>
+                        <td>@row.TimeStampFromPAcket.ToString("HH:mm:ss")</td>
+                        <td>@row.TrafficDirection</td>
+                        <td>@row.SourceIP:@row.SourcePort</td>
+                        <td>@row.DestIP:@row.DestinationPort</td>
+                        <td>@row.ApplicationDataType</td>
+                        <td>@row.DestinationCountry</td>
+                        <td>@row.DestinationOrganization</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </details>
 
-    <h5>LAN Traffic (@GetLanRows().Count())</h5>
-    <table class="table table-sm table-striped">
-        <thead>
-            <tr>
-                <th>Time</th>
-                <th>Direction</th>
-                <th>Source</th>
-                <th>Destination</th>
-                <th>Protocol</th>
-                <th>Country</th>
-                <th>Org</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var row in GetLanRows().Take(200))
-            {
+    <details class="mt-3">
+        <summary><strong>▶ LAN Traffic (@GetLanRows().Count())</strong> — showing up to @LanRowLimit rows</summary>
+        <table class="table table-sm table-striped mt-2">
+            <thead>
                 <tr>
-                    <td>@row.TimeStampFromPAcket.ToString("HH:mm:ss")</td>
-                    <td>@row.TrafficDirection</td>
-                    <td>@row.SourceIP:@row.SourcePort</td>
-                    <td>@row.DestIP:@row.DestinationPort</td>
-                    <td>@row.ApplicationDataType</td>
-                    <td>@row.DestinationCountry</td>
-                    <td>@row.DestinationOrganization</td>
+                    <th>Time</th>
+                    <th>Direction</th>
+                    <th>Source</th>
+                    <th>Destination</th>
+                    <th>Protocol</th>
+                    <th>Country</th>
+                    <th>Org</th>
                 </tr>
-            }
-        </tbody>
-    </table>
+            </thead>
+            <tbody>
+                @foreach (var row in GetLanRows().Take(LanRowLimit))
+                {
+                    <tr>
+                        <td>@row.TimeStampFromPAcket.ToString("HH:mm:ss")</td>
+                        <td>@row.TrafficDirection</td>
+                        <td>@row.SourceIP:@row.SourcePort</td>
+                        <td>@row.DestIP:@row.DestinationPort</td>
+                        <td>@row.ApplicationDataType</td>
+                        <td>@row.DestinationCountry</td>
+                        <td>@row.DestinationOrganization</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </details>
 }
 
 @code {
@@ -111,6 +115,8 @@ else
     private int _selectedAdapterIndex;
     private TrafficSummary _summary = new();
     private string? _error;
+    private const int NonLanRowLimit = 5000;
+    private const int LanRowLimit = 300;
 
     protected override void OnInitialized()
     {

@@ -152,11 +152,11 @@ namespace IP_Geo_MapperCore
                     CountryCounts = intervalCountryCounts,
 
 
-                    //unique way to set the traffic summaries, taking 2000 rows ordered by timestamp and provide them for later displaying
+                    //unique way to set the traffic summaries, taking 10000 rows ordered by timestamp and provide them for later displaying
                     TrafficSummaries = _recentTrafficSummaries
                         .ToArray()
                         .OrderByDescending(x => x.TimeStampFromPAcket)
-                        .Take(2000)
+                        .Take(10000)
                         .ToList()
                 };
                 //variable to hold the last snapshot for display.
