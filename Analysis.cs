@@ -75,73 +75,94 @@ namespace IP_Geo_MapperCore
 
         private void AnalyzePacket(PacketCapture packetCapture)
         {
-            var rawCapture = packetCapture.GetPacket();
-            var parsedPacket = Packet.ParsePacket(rawCapture.LinkLayerType, rawCapture.Data);
+            var capturedPacket = packetCapture.GetPacket();
+            var parsedNetworkPacket = Packet.ParsePacket(capturedPacket.LinkLayerType, capturedPacket.Data);
 
-            var ethernetHeader = parsedPacket.Extract<EthernetPacket>();
-            var ipHeader = parsedPacket.Extract<IPPacket>();
+            var ethernetPacket = parsedNetworkPacket.Extract<EthernetPacket>();
+            var ipPacket = parsedNetworkPacket.Extract<IPPacket>();
 
             //creating a way to stop anayze if its not even a packet thats useful
-            if (ethernetHeader == null || ipHeader == null)
+            if (ethernetPacket == null || ipPacket == null)
             {
                 return; 
             }
 
-            var packetProfile = new ModelMapping
+            var analyzedPacketProfile = new ModelMapping
             {
-                SourceMac = ethernetHeader.SourceHardwareAddress.ToString(),
-                DestinationMac = ethernetHeader.DestinationHardwareAddress.ToString(),
-                SourceIP = ipHeader.SourceAddress.ToString(),
-                DestIP = ipHeader.DestinationAddress.ToString(),
-                Protocol = (int)ipHeader.Protocol,
-                TimeStampFromPAcket = rawCapture.Timeval.Date,
-                Legnth = ipHeader.TotalLength 
+                SourceMac = ethernetPacket.SourceHardwareAddress.ToString(),
+                DestinationMac = ethernetPacket.DestinationHardwareAddress.ToString(),
+                SourceIP = ipPacket.SourceAddress.ToString(),
+                DestIP = ipPacket.DestinationAddress.ToString(),
+                Protocol = (int)ipPacket.Protocol,
+                TimeStampFromPAcket = capturedPacket.Timeval.Date,
+                Legnth = ipPacket.TotalLength 
             };
 
             //variables to detceet if its tcp/udp
-            var tcpHeader = parsedPacket.Extract<TcpPacket>();
-            var udpHeader = parsedPacket.Extract<UdpPacket>();
+            var tcpPacket = parsedNetworkPacket.Extract<TcpPacket>();
+            var udpPacket = parsedNetworkPacket.Extract<UdpPacket>();
 
-            if (tcpHeader != null)
+            if (tcpPacket != null)
             {
-                DetermineApplicationFromTransport(tcpHeader.SourcePort, tcpHeader.DestinationPort, packetProfile);
+                DetermineApplicationFromTransport(tcpPacket.SourcePort, tcpPacket.DestinationPort, analyzedPacketProfile);
             }
-            else if (udpHeader != null)
+            else if (udpPacket != null)
             {
-                DetermineApplicationFromTransport(udpHeader.SourcePort, udpHeader.DestinationPort, packetProfile);
+                DetermineApplicationFromTransport(udpPacket.SourcePort, udpPacket.DestinationPort, analyzedPacketProfile);
             }
             else
             {
-                packetProfile.ApplicationDataType = _knownIpProtocols.GetValueOrDefault((int)ipHeader.Protocol, $"IP-{(int)ipHeader.Protocol}");
+                analyzedPacketProfile.ApplicationDataType = _knownIpProtocols.GetValueOrDefault((int)ipPacket.Protocol, $"IP-{(int)ipPacket.Protocol}");
             }
 
-            var targetIpForLookup = DetermineGeoLookupTargetAndDirection(packetProfile);
+            var geoLookupTargetIp = DetermineGeoLookupTargetAndDirection(analyzedPacketProfile);
             
             //Just enrich with maxmind on the packet profiel
-            EnrichWithGeoData(packetProfile, targetIpForLookup);
+            EnrichWithGeoData(analyzedPacketProfile, geoLookupTargetIp);
             
             //Provide server tags
-            ApplyKnownServerTags(packetProfile, targetIpForLookup);
+            ApplyKnownServerTags(analyzedPacketProfile, geoLookupTargetIp);
 
-            _aggregator.AddPacket(packetProfile); 
+            _aggregator.AddPacket(analyzedPacketProfile); 
         }
 
-        private void DetermineApplicationFromTransport(int sourcePort, int destinationPort, ModelMapping profile)
+        private void DetermineApplicationFromTransport(int sourcePortNumber, int destinationPortNumber, ModelMapping packetProfile)
         {
-            profile.SourcePort = sourcePort;
-            profile.DestinationPort = destinationPort;
+            packetProfile.SourcePort = sourcePortNumber;
+            packetProfile.DestinationPort = destinationPortNumber;
 
-            if (_knownPorts.TryGetValue(destinationPort, out var targetApp))
+            if (_knownPorts.TryGetValue(destinationPortNumber, out var destinationMappedApplication))
             {
-                profile.ApplicationDataType = targetApp;
+                packetProfile.ApplicationDataType = destinationMappedApplication;
             }
-            else if (_knownPorts.TryGetValue(sourcePort, out var sourceApp))
+            else if (_knownPorts.TryGetValue(sourcePortNumber, out var sourceMappedApplication))
             {
-                profile.ApplicationDataType = sourceApp;
+                packetProfile.ApplicationDataType = sourceMappedApplication;
             }
             else
             {
-                profile.ApplicationDataType = "Unknown";
+                //giving specific fall back details nested in if statements...
+
+                //so many if statements...........
+                //why is networking like this
+                int classificationPort = destinationPortNumber;
+                if (destinationPortNumber >= 49152 && sourcePortNumber < 49152)
+                {
+                    classificationPort = sourcePortNumber;
+                }
+
+                if (classificationPort is >= 1024 and <= 49151)
+                {
+                    packetProfile.ApplicationDataType = $"Registered ({classificationPort})";
+                }
+                else if (classificationPort is >= 49152 and <= 65535)
+                {
+                    packetProfile.ApplicationDataType = $"Device Specific ({classificationPort})";
+                }
+                else
+                {
+                    packetProfile.ApplicationDataType = $"Well-Known (Unmapped {classificationPort})";
+                }
             }
         }
 
@@ -222,49 +243,66 @@ namespace IP_Geo_MapperCore
             profile.KnownServerTagging = "Unclassified";
         }
 
-        private string DetermineGeoLookupTargetAndDirection(ModelMapping profile)
+        private string DetermineGeoLookupTargetAndDirection(ModelMapping packetProfile)
         {
-            bool isSourcePrivate = IsPrivateIp(profile.SourceIP);
-            bool isDestinationPrivate = IsPrivateIp(profile.DestIP);
+            bool isSourceAddressPrivate = IsPrivateIp(packetProfile.SourceIP);
+            bool isDestinationAddressPrivate = IsPrivateIp(packetProfile.DestIP);
 
-            if (isSourcePrivate && !isDestinationPrivate)
+            if (isSourceAddressPrivate && !isDestinationAddressPrivate)
             {
-                profile.TrafficDirection = "Outbound";
-                return profile.DestIP;
+                packetProfile.TrafficDirection = "Outbound";
+                return packetProfile.DestIP;
             }
             
-            if (!isSourcePrivate && isDestinationPrivate)
+            if (!isSourceAddressPrivate && isDestinationAddressPrivate)
             {
-                profile.TrafficDirection = "Inbound";
-                return profile.SourceIP;
+                packetProfile.TrafficDirection = "Inbound";
+                return packetProfile.SourceIP;
             }
             
-            if (isSourcePrivate && isDestinationPrivate)
+            if (isSourceAddressPrivate && isDestinationAddressPrivate)
             {
-                profile.TrafficDirection = "LAN";
-                return profile.DestIP;
+                packetProfile.TrafficDirection = "LAN";
+                return packetProfile.DestIP;
             }
 
-            profile.TrafficDirection = "Public";
-            return profile.DestIP;
+            packetProfile.TrafficDirection = "Public";
+            return packetProfile.DestIP;
         }
 
         private static bool IsPrivateIp(string ipAddress)
         {
-            if (!IPAddress.TryParse(ipAddress, out IPAddress? ip)) return false;
+            if (!IPAddress.TryParse(ipAddress, out IPAddress? parsedIpAddress)) return false;
 
-            if (ip.AddressFamily == AddressFamily.InterNetwork)
+            if (IPAddress.IsLoopback(parsedIpAddress)) return true;
+
+            if (parsedIpAddress.AddressFamily == AddressFamily.InterNetwork)
             {
-                var bytes = ip.GetAddressBytes();
-                
-                if (bytes[0] == 10) return true;
-                if (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) return true;
-                if (bytes[0] == 192 && bytes[1] == 168) return true;
+                var ipv4Bytes = parsedIpAddress.GetAddressBytes();
+
+                //obviously private addressing needs to be accounted for.
+                if (ipv4Bytes[0] == 10) return true;
+                if (ipv4Bytes[0] == 172 && ipv4Bytes[1] >= 16 && ipv4Bytes[1] <= 31) return true;
+                if (ipv4Bytes[0] == 192 && ipv4Bytes[1] == 168) return true;
+
+                //APIPA (usually not neccesary but just for edge cases)
+                if (ipv4Bytes[0] == 169 && ipv4Bytes[1] == 254) return true;
+
+                //checking for local subnet broadcasts.
+                if (ipv4Bytes[0] == 224 && ipv4Bytes[1] == 0 && ipv4Bytes[2] == 0) return true;
             }
 
-            if (ip.AddressFamily == AddressFamily.InterNetworkV6)
+            if (parsedIpAddress.AddressFamily == AddressFamily.InterNetworkV6)
             {
-                return ip.IsIPv6LinkLocal || ip.IsIPv6SiteLocal || ip.IsIPv6UniqueLocal;
+                if (parsedIpAddress.IsIPv6LinkLocal || parsedIpAddress.IsIPv6SiteLocal || parsedIpAddress.IsIPv6UniqueLocal) return true;
+
+                //this checks for ipv6 multicast addressing that might be mistaken for public if not properly accounted for.
+                if (parsedIpAddress.IsIPv6Multicast)
+                {
+                    var ipv6Bytes = parsedIpAddress.GetAddressBytes();
+                    var multicastScopeValue = ipv6Bytes[1] & 0x0F; // low nibble
+                    if (multicastScopeValue is >= 0x1 and <= 0x5) return true;
+                }
             }
 
             return false;
@@ -272,14 +310,14 @@ namespace IP_Geo_MapperCore
 
         private static string ResolveDataDirectory()
         {
-            var directoryCursor = new DirectoryInfo(AppContext.BaseDirectory);
+            var currentDirectory = new DirectoryInfo(AppContext.BaseDirectory);
 
-            while (directoryCursor != null)
+            while (currentDirectory != null)
             {
-                var candidatePath = Path.Combine(directoryCursor.FullName, "IP Geo-MapperData");
-                if (Directory.Exists(candidatePath)) return candidatePath;
+                var candidateDataDirectory = Path.Combine(currentDirectory.FullName, "IP Geo-MapperData");
+                if (Directory.Exists(candidateDataDirectory)) return candidateDataDirectory;
                 
-                directoryCursor = directoryCursor.Parent;
+                currentDirectory = currentDirectory.Parent;
             }
 
             return "IP Geo-MapperData";

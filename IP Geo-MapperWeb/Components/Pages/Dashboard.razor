@@ -80,6 +80,7 @@ else
         <table class="table table-sm table-striped mt-2">
             <thead>
                 <tr>
+                    <th>#</th>
                     <th>Time</th>
                     <th>Direction</th>
                     <th>Source</th>
@@ -90,9 +91,11 @@ else
                 </tr>
             </thead>
             <tbody>
-                @foreach (var row in GetLanRows().Take(LanRowLimit))
+                @foreach (var (row, idx) in GetLanRows().Take(LanRowLimit).Select((row, idx) => (row, idx)))
+                //for each row we can just save it to a idx to easily to packet numbers instead.
                 {
                     <tr>
+                        <td>@(idx +1)</td>
                         <td>@row.TimeStampFromPAcket.ToString("HH:mm:ss")</td>
                         <td>@row.TrafficDirection</td>
                         <td>@row.SourceIP:@row.SourcePort</td>
@@ -115,8 +118,8 @@ else
     private int _selectedAdapterIndex;
     private TrafficSummary _summary = new();
     private string? _error;
-    private const int NonLanRowLimit = 5000;
-    private const int LanRowLimit = 300;
+    private const int NonLanRowLimit = 20000;
+    private const int LanRowLimit = 1000;
 
     protected override void OnInitialized()
     {

@@ -21,7 +21,7 @@ namespace IP_Geo_MapperCore
         private long _allTimeBytes = 0;
         private int _allTimePackets = 0;
 
-        private const int MaxRows = 10000; //max number of rows to keep/saves on memory
+        private const int MaxRows = 22000; //max number of rows to keep/saves on memory. 20k dedicated to non lan 1k for lan. 
 
         private TrafficSummary _latestTrafficSummary = new TrafficSummary();
 
