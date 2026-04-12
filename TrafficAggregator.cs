@@ -91,7 +91,7 @@ namespace IP_Geo_MapperCore
                 intervalBytes += packet.Legnth;
                 intervalPackets++;
 
-                // all-time protocol byte totals
+                //all time protocol numbers. 
                 var protocol = string.IsNullOrWhiteSpace(packet.ApplicationDataType) ? "Unknown" : packet.ApplicationDataType;
                 lock (_sync)
                 {
@@ -99,7 +99,7 @@ namespace IP_Geo_MapperCore
                     _allTimeCatpureBytes[protocol] = currentBytes + packet.Legnth;
                 }
 
-                // interval direction/country tallies
+                //setup the counts for direction country, unkown gets a seperate tagging based on the anylsis.cs
                 var direction = string.IsNullOrWhiteSpace(packet.TrafficDirection) ? "Unknown" : packet.TrafficDirection;
                 var country = string.IsNullOrWhiteSpace(packet.DestinationCountry) ? "Unknown Country" : packet.DestinationCountry;
 
@@ -109,7 +109,7 @@ namespace IP_Geo_MapperCore
                 intervalCountryCounts.TryGetValue(country, out var countryCount);
                 intervalCountryCounts[country] = countryCount + 1;
 
-                // keep recent telemetry rows (ModelMapping is your telemetry model)
+                //keeping track of recents based on modemapping
                 _recentTrafficSummaries.Enqueue(packet);
             }
 
@@ -127,12 +127,12 @@ namespace IP_Geo_MapperCore
             TrafficSummary summary;
             lock (_sync)
             {
-                //in the earlier constructor, you setup the timer, now we set those equal to the interval totals.
+                //constructor setup the _alltime variables, interval gets updated via loop then set to summar.y
                 _allTimeBytes += intervalBytes;
                 _allTimePackets += intervalPackets;
 
 
-                //acts as a current state of the traffic, this sets the summary, then updates it as the new Traffic Summary, with all of the data.
+                //summary the varriable gets set to a new object of Traffic Summary. Keeps all relevant data for display. See TrafficSummary.cs for more details on object
                 summary = new TrafficSummary
                 {
                     TimeStampUtc = DateTime.UtcNow,

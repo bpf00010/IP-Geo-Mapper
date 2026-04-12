@@ -198,18 +198,18 @@ namespace IP_Geo_MapperCore
                 return;
             }
 
-            // If MaxMind successfully updated the DestinationOrganization away from the default/error states
+            //if maxMind successfully updated the DestinationOrganization away from errors
             if (!string.IsNullOrEmpty(profile.DestinationOrganization) &&
                 profile.DestinationOrganization != "Public Internet (Organization Unavailable)" &&
                 profile.DestinationOrganization != "Lookup Error")
             {
                 profile.IsKnownTraffic = true;
-                // Just use exactly what MaxMind reported as the tag
+                //maxmind makes a destination tagging for us
                 profile.KnownServerTagging = profile.DestinationOrganization;
                 return;
             }
 
-            // Check if it's hitting a known public port as a fallback
+            //check if it's hitting a known public port as a fallback
             if (profile.DestinationPort.HasValue && _knownServicePorts.Contains(profile.DestinationPort.Value))
             {
                 profile.IsKnownTraffic = true;
