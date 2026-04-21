@@ -28,12 +28,13 @@ Libraries: SharpPcap, Npcap driver
 
 Databases/APIs: GeoLite2 City + ASN, ipwho.is API
 
+WILL NOT RUN UNLESS:
+
+Npcap driver is installed, with WINAPI capabilities present you MUST have WinAPI capabilities turned on when installing the driver.
+
 Reccomended Requirements:
 
 Personally to get the most out of it you will need a unmanaged switch with at least port mirroring capabilities, best practice would be placing the switch before your router, to actually intercept traffic before reaching your network if possible. 
-
-The current setup doesn't have a package built for it yet. You can set it up with Visual Studio for now its built it Dotnet 10. You will need to obtain the maxmind datbase online:
-https://www.maxmind.com/en/geoip-databases
 
 Ensure you download and install the npcap driver, sharpcap library from nuget package manager, as well as the 2 GeoLite packages as well. Compiler errors will likely detail whats missing and what you need to install if you don't like to read.
 
